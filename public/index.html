@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart SpaceBasics — Mess Booking</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}
+input,select,button{padding:.5rem;margin:.25rem 0;width:100%}button{cursor:pointer}
+.card{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}
+table{width:100%;border-collapse:collapse}td,th{padding:.3rem;text-align:left}
+.hidden{display:none}.note{color:#555;font-size:.9em}</style></head><body>
+<h1>Smart SpaceBasics</h1><p>Book tomorrow's mess automatically, every day.</p>
+
+<div class="card" id="authCard">
+<h2>Login / Register</h2>
+<input id="name" placeholder="Name (register only)">
+<input id="email" placeholder="Email"><input id="password" type="password" placeholder="Password">
+<button onclick="auth('/api/login')">Login</button>
+<button onclick="auth('/api/register')">Register</button>
+<p class="note" id="authMsg"></p></div>
+
+<div class="card hidden" id="dash">
+<h2>Dashboard</h2><p id="status"></p><p id="lastBooking"></p>
+<h3>Connect SpaceBasic</h3>
+<p class="note">Your SpaceBasic password is sent to SpaceBasic once to get a session token.
+Only the encrypted token is stored — never your password. Token expires about every 2 months; you'll be asked to reconnect.</p>
+<input id="sbEmail" placeholder="SpaceBasic email">
+<input id="sbPassword" type="password" placeholder="SpaceBasic password">
+<button onclick="connectSB()">Connect SpaceBasic</button>
+<button onclick="api('/api/disconnect-spacebasic',{}).then(load)">Disconnect</button>
+
+<h3>Meal preferences</h3><div id="prefs"></div>
+<h3>Pause dates (home / holidays)</h3>
+<input id="pause" placeholder="YYYY-MM-DD, comma separated">
+<button onclick="savePrefs()">Save preferences</button>
+<button onclick="api('/api/book-now',{}).then(r=>{alert(JSON.stringify(r.results));load()})">Book tomorrow now (demo)</button>
+</div>
+
+<div class="card hidden" id="adminCard"><h2>Admin</h2><pre id="adminOut"></pre>
+<button onclick="loadAdmin()">Refresh users</button></div>
+
+<script>
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MEALS=['breakfast','lunch','dinner'],TYPES=['veg','non-veg','egg','skip'];
+let me=null;
+async function api(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()}
+async function auth(url){const r=await api(url,{name:name.value,email:email.value,password:password.value});
+ if(r.error){authMsg.textContent=r.error;return} if(url.endsWith('register'))return auth('/api/login'); load()}
+async function connectSB(){const r=await api('/api/connect-spacebasic',{email:sbEmail.value,password:sbPassword.value});
+ sbPassword.value=''; if(r.error)alert(r.error); load()}
+async function load(){const r=await fetch('/api/me').then(x=>x.json()); if(r.error)return; me=r.user;
+ authCard.classList.add('hidden'); dash.classList.remove('hidden');
+ status.textContent='SpaceBasic: '+me.spacebasic.status+(me.spacebasic.email?' ('+me.spacebasic.email+')':'')+' · Next booking: '+me.nextBookingDate;
+ lastBooking.textContent='Last booking: '+(me.lastBooking?me.lastBooking.date+' — '+me.lastBooking.status:'none yet');
+ pause.value=me.pauseDates.join(', ');
+ prefs.innerHTML='<table><tr><th>Day</th>'+MEALS.map(m=>'<th>'+m+'</th>').join('')+'</tr>'+
+  DAYS.map((d,i)=>'<tr><td>'+d+'</td>'+MEALS.map(m=>'<td><select id="p'+i+m+'">'+
+   TYPES.map(t=>'<option '+(me.preferences[i][m]===t?'selected':'')+'>'+t+'</option>').join('')+'</select></td>').join('')+'</tr>').join('')+'</table>';
+ if(me.isAdmin){adminCard.classList.remove('hidden');loadAdmin()}}
+async function savePrefs(){const preferences={};
+ for(let i=0;i<7;i++){preferences[i]={};for(const m of MEALS)preferences[i][m]=document.getElementById('p'+i+m).value}
+ const r=await api('/api/preferences',{preferences,pauseDates:pause.value.split(',').map(s=>s.trim()).filter(Boolean)});
+ alert(r.error||'Saved');load()}
+async function loadAdmin(){const r=await fetch('/api/admin/users').then(x=>x.json());
+ adminOut.textContent=JSON.stringify(r.users.map(u=>({name:u.name,email:u.email,sb:u.spacebasic.status,last:u.lastBooking&&u.lastBooking.status})),null,2)}
+load();
+</script></body></html>

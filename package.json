@@ -1,0 +1,1 @@
+{"description":"Multi-user SpaceBasic mess booking automation MVP (mock adapter until portal discovery)","engines":{"node":">=20"},"license":"MIT","name":"smart-spacebasics","scripts":{"start":"node src/server.js","test":"node --test","worker":"node src/worker.js"},"type":"commonjs","version":"0.1.0"}
